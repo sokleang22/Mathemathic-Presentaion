@@ -480,19 +480,24 @@ function apply() {
 }
 function route() {
   stop();
-  const h = R_[location.hash.slice(1)] ? location.hash.slice(1) : "dash";
+  const requested = location.hash.slice(1);
+  const h = R_[requested] ? requested : "present";
   $("#nav").innerHTML = pages
-    .filter((p) => !["flow", "progress", "settings"].includes(p[0]))
+    .filter((p) => !["dash", "lessons", "flow", "practice", "progress", "settings"].includes(p[0]))
     .map(
       (p, i) =>
-        `<a href="#${p[0]}" class="${p[0] === h ? "on" : ""}">${"⌂▤▣⌨✎"[i]} ${p[S.lang ? 2 : 1]}</a>`,
+        `<a href="#${p[0]}" class="${p[0] === h ? "on" : ""}" ${p[0] === h ? 'aria-current="page"' : ""}>${p[0] === "present" ? "▣" : "⌨"} ${p[S.lang ? 2 : 1]}</a>`,
     )
     .join("");
   $("#title").textContent = pages.find((p) => p[0] === h)[S.lang ? 2 : 1];
   document.body.classList.remove("mini");
+  $("#menu").setAttribute("aria-expanded", "false");
   R_[h]();
 }
-$("#menu").onclick = () => document.body.classList.toggle("mini");
+$("#menu").onclick = () => {
+  const open = document.body.classList.toggle("mini");
+  $("#menu").setAttribute("aria-expanded", String(open));
+};
 $("#theme").onclick = () => {
   S.theme = S.theme ? "" : "light";
   apply();
@@ -506,14 +511,6 @@ $("#full").onclick = () =>
   document.fullscreenElement
     ? document.exitFullscreen()
     : document.documentElement.requestFullscreen?.();
-$("#search").onchange = (e) => {
-  const q = e.target.value.toLowerCase(),
-    id = Object.keys(P).find((k) => q && P[k].title.toLowerCase().includes(q));
-  if (id) {
-    S.last = id;
-    location.hash === "#lessons" ? lesson(id) : (location.hash = "lessons");
-  } else alert("រកមិនឃើញ");
-};
 addEventListener("hashchange", route);
 apply();
 route();

@@ -1,6 +1,7 @@
-// Your own slide files (PDF exported from PowerPoint), kept in this browser.
+// User slide files, kept in this browser.
 let PDF = null,
-  task;
+  task,
+  pptxViewer = null;
 if (window.pdfjsLib)
   pdfjsLib.GlobalWorkerOptions.workerSrc =
     "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
@@ -20,8 +21,8 @@ async function store(mode, fn) {
 }
 async function addFiles(list) {
   for (const f of list) {
-    if (!/\.pdf$/i.test(f.name)) {
-      alert(f.name + ": សូម Save As PDF ក្នុង PowerPoint ជាមុនសិន");
+    if (!/\.(pdf|pptx)$/i.test(f.name)) {
+      alert(f.name + ": please choose a PDF or PowerPoint (.pptx) file");
       continue;
     }
     try {
@@ -33,6 +34,8 @@ async function addFiles(list) {
   R_.present();
 }
 async function openFile(name) {
+  if (/\.pptx$/i.test(name)) return openPptx(name);
+  pptxViewer = null;
   if (!window.pdfjsLib) return alert("ត្រូវការ Internet ដើម្បីបើក PDF");
   try {
     const f = await store("readonly", (s) => s.get(name));
@@ -49,6 +52,32 @@ async function openFile(name) {
     .catch(() => {});
   at = 0;
   slide(0);
+}
+async function openPptx(name) {
+  if (!window.PPTXjs?.PptxViewer)
+    return alert("PPTX viewer could not load. Check your Internet connection and try again.");
+  try {
+    const f = await store("readonly", (s) => s.get(name));
+    if (!f) return alert("Could not find that presentation. Please add it again.");
+    PDF = null;
+    $("#show").hidden = false;
+    $("#show").innerHTML = "";
+    pptxViewer = new PPTXjs.PptxViewer("#show", {
+      mode: "slideshow",
+      scale: "contain",
+    });
+    await pptxViewer.load(f);
+    const exit = document.createElement("button");
+    exit.textContent = "✕ Exit";
+    exit.style.cssText = "position:absolute;top:12px;right:12px;z-index:2";
+    exit.onclick = () => quit();
+    $("#show").append(exit);
+    $("#show").requestFullscreen?.().catch(() => {});
+  } catch (e) {
+    pptxViewer = null;
+    $("#show").hidden = true;
+    alert("Could not open this PowerPoint file. It may be damaged or use unsupported features.");
+  }
 }
 const oldSlide = slide,
   oldQuit = quit;
@@ -76,6 +105,7 @@ async function draw() {
 }
 quit = function () {
   PDF = null;
+  pptxViewer = null;
   oldQuit();
 };
 addEventListener("resize", () => {
@@ -93,7 +123,7 @@ R_.present = async () => {
     names = await store("readonly", (s) => s.getAllKeys());
   } catch (e) {}
   box.innerHTML =
-    '<h3>Slide របស់ខ្ញុំ</h3><p>PowerPoint › Save As › PDF រួចបន្ថែមនៅទីនេះ</p><input type="file" accept=".pdf" multiple onchange="addFiles(this.files)">';
+    '<h3>Slide របស់ខ្ញុំ</h3><p>Add a PDF or PowerPoint presentation.</p><label class="upload-picker"><input type="file" accept=".pdf,.pptx,application/pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation" multiple aria-label="Choose PDF or PowerPoint files" onchange="addFiles(this.files);this.value=\'\'"><span class="upload-mark" aria-hidden="true">↑</span><span class="upload-copy"><strong>Choose files</strong><small>PDF or PPTX · select multiple files</small></span><span class="upload-action">Browse</span></label>';
   names.forEach((n) => {
     const p = document.createElement("p"),
       o = document.createElement("button"),
