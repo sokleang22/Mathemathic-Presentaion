@@ -1,7 +1,8 @@
 // User slide files, kept in this browser.
 let PDF = null,
   task,
-  pptxViewer = null;
+  pptxViewer = null,
+  imageUrl = null;
 if (window.pdfjsLib)
   pdfjsLib.GlobalWorkerOptions.workerSrc =
     "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
@@ -21,8 +22,8 @@ async function store(mode, fn) {
 }
 async function addFiles(list) {
   for (const f of list) {
-    if (!/\.(pdf|pptx)$/i.test(f.name)) {
-      alert(f.name + ": please choose a PDF or PowerPoint (.pptx) file");
+    if (!/\.(pdf|pptx|png|jpe?g|gif|webp|bmp)$/i.test(f.name)) {
+      alert(f.name + ": please choose a PDF, PowerPoint, or slide photo (PNG/JPG/WebP)");
       continue;
     }
     try {
@@ -34,7 +35,10 @@ async function addFiles(list) {
   R_.present();
 }
 async function openFile(name) {
+  if (/\.(png|jpe?g|gif|webp|bmp)$/i.test(name)) return openImage(name);
   if (/\.pptx$/i.test(name)) return openPptx(name);
+  if (imageUrl) URL.revokeObjectURL(imageUrl);
+  imageUrl = null;
   pptxViewer = null;
   if (!window.pdfjsLib) return alert("ត្រូវការ Internet ដើម្បីបើក PDF");
   try {
@@ -47,11 +51,25 @@ async function openFile(name) {
     return alert("បើកឯកសារមិនបាន");
   }
   $("#show").hidden = false;
+  delete $("#show").dataset.pptxViewer;
   $("#show")
     .requestFullscreen?.()
     .catch(() => {});
   at = 0;
   slide(0);
+}
+async function openImage(name) {
+  const f = await store("readonly", (s) => s.get(name));
+  if (!f) return alert("Could not find that image. Please add it again.");
+  PDF = null;
+  pptxViewer = null;
+  if (imageUrl) URL.revokeObjectURL(imageUrl);
+  imageUrl = URL.createObjectURL(f);
+  const show = $("#show");
+  show.hidden = false;
+  delete show.dataset.pptxViewer;
+  show.innerHTML = `<img class="slide-photo" alt="${esc(name)}" src="${imageUrl}"><div class="bar"><button class="p" onclick="finishPresentation()">Finished? Continue to activities →</button><button onclick="quit()">✕ Exit</button></div>`;
+  show.requestFullscreen?.().catch(() => {});
 }
 async function openPptx(name) {
   if (!window.PPTXjs?.PptxViewer)
@@ -59,8 +77,11 @@ async function openPptx(name) {
   try {
     const f = await store("readonly", (s) => s.get(name));
     if (!f) return alert("Could not find that presentation. Please add it again.");
+    if (imageUrl) URL.revokeObjectURL(imageUrl);
+    imageUrl = null;
     PDF = null;
     $("#show").hidden = false;
+    $("#show").dataset.pptxViewer = "true";
     $("#show").innerHTML = "";
     pptxViewer = new PPTXjs.PptxViewer("#show", {
       mode: "slideshow",
@@ -72,9 +93,16 @@ async function openPptx(name) {
     exit.style.cssText = "position:absolute;top:12px;right:12px;z-index:2";
     exit.onclick = () => quit();
     $("#show").append(exit);
+    const next = document.createElement("button");
+    next.textContent = "Finished? Continue to activities →";
+    next.className = "p";
+    next.style.cssText = "position:absolute;top:12px;left:12px;z-index:2";
+    next.onclick = () => finishPresentation();
+    $("#show").append(next);
     $("#show").requestFullscreen?.().catch(() => {});
   } catch (e) {
     pptxViewer = null;
+    delete $("#show").dataset.pptxViewer;
     $("#show").hidden = true;
     alert("Could not open this PowerPoint file. It may be damaged or use unsupported features.");
   }
@@ -83,9 +111,10 @@ const oldSlide = slide,
   oldQuit = quit;
 slide = function (i, id) {
   if (!PDF) return oldSlide(i, id);
+  if (i >= PDF.numPages) return finishPresentation();
   at = Math.max(0, Math.min(PDF.numPages - 1, i));
   $("#show").innerHTML =
-    `<canvas></canvas><div class="bar"><button onclick="slide(at-1)">◀</button>${at + 1}/${PDF.numPages}<button onclick="slide(at+1)">▶</button><button onclick="quit()">✕ Exit</button></div>`;
+    `<canvas></canvas><div class="bar"><button onclick="slide(at-1)" ${at === 0 ? "disabled" : ""}>◀</button>${at + 1}/${PDF.numPages}${at + 1 < PDF.numPages ? `<button onclick="slide(at+1)">▶</button>` : `<button class="p" onclick="finishPresentation()">Finish and continue →</button>`}<button onclick="quit()">✕ Exit</button></div>`;
   draw();
 };
 async function draw() {
@@ -106,6 +135,9 @@ async function draw() {
 quit = function () {
   PDF = null;
   pptxViewer = null;
+  if (imageUrl) URL.revokeObjectURL(imageUrl);
+  imageUrl = null;
+  delete $("#show").dataset.pptxViewer;
   oldQuit();
 };
 addEventListener("resize", () => {
@@ -123,7 +155,7 @@ R_.present = async () => {
     names = await store("readonly", (s) => s.getAllKeys());
   } catch (e) {}
   box.innerHTML =
-    '<h3>Slide របស់ខ្ញុំ</h3><p>Add a PDF or PowerPoint presentation.</p><label class="upload-picker"><input type="file" accept=".pdf,.pptx,application/pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation" multiple aria-label="Choose PDF or PowerPoint files" onchange="addFiles(this.files);this.value=\'\'"><span class="upload-mark" aria-hidden="true">↑</span><span class="upload-copy"><strong>Choose files</strong><small>PDF or PPTX · select multiple files</small></span><span class="upload-action">Browse</span></label>';
+    '<h3>Slide របស់ខ្ញុំ</h3><p>Add a PDF, PowerPoint presentation, or a photo of a slide.</p><label class="upload-picker"><input type="file" accept=".pdf,.pptx,.png,.jpg,.jpeg,.gif,.webp,.bmp,application/pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation,image/*" multiple aria-label="Choose a PDF, PowerPoint, or slide photo" onchange="addFiles(this.files);this.value=\'\'"><span class="upload-mark" aria-hidden="true">↑</span><span class="upload-copy"><strong>Choose files</strong><small>PDF, PPTX, or slide photos · PNG/JPG/WebP</small></span><span class="upload-action">Browse</span></label>';
   names.forEach((n) => {
     const p = document.createElement("p"),
       o = document.createElement("button"),

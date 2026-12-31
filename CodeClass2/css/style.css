@@ -443,6 +443,13 @@ header a {
   max-width: 100%;
   background: #fff;
 }
+.slide-photo {
+  display: block;
+  max-width: min(100%, 160vh);
+  max-height: calc(100vh - 72px);
+  object-fit: contain;
+  background: #fff;
+}
 
 /* App shell and learning screens */
 :root {
@@ -746,9 +753,20 @@ summary {
 }
 @media (max-width: 700px) {
   aside {
+    position: fixed;
+    inset: 0 auto 0 0;
     width: min(290px, 82vw);
+    min-height: 100vh;
     padding: 22px 14px;
     box-shadow: 10px 0 28px #0b123255;
+    transform: translateX(-105%);
+    transition: transform 0.2s ease;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .mini aside {
+    left: 0;
+    transform: translateX(0);
   }
   header {
     gap: 7px;
@@ -781,6 +799,22 @@ summary {
   }
   .ed textarea {
     min-width: 260px;
+  }
+  #show {
+    padding:
+      max(8px, env(safe-area-inset-top))
+      max(8px, env(safe-area-inset-right))
+      max(8px, env(safe-area-inset-bottom))
+      max(8px, env(safe-area-inset-left));
+  }
+  #show .bar {
+    max-width: 100%;
+  }
+  #show .bar button {
+    min-height: 40px;
+  }
+  .slide-photo {
+    max-height: calc(100dvh - 96px);
   }
 }
 @media (prefers-reduced-motion: reduce) {

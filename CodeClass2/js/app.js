@@ -4,7 +4,7 @@ const pages = [
   ["dash", "ផ្ទាំងគ្រប់គ្រង", "Dashboard"],
   ["lessons", "មេរៀន", "My Lessons"],
   ["present", "បទបង្ហាញ", "Presentation"],
-  ["play", "សាកល្បងកូដ", "Code Playground"],
+  ["play", "សាកល្បងកូដ", "Try Code"],
   ["flow", "Algorithm & Flowchart", "Algorithm & Flowchart"],
   ["practice", "លំហាត់", "Practice Exercises"],
   ["progress", "វឌ្ឍនភាព", "Learning Progress"],
@@ -213,6 +213,8 @@ let deck = [],
   clock;
 function start(id) {
   stop();
+  S.last = id;
+  save();
   const p = P[id],
     ul = (a) => "<ol><li>" + a.join("<li>") + "</ol>";
   deck = [
@@ -288,14 +290,39 @@ function picture(src, sel) {
 
 function slide(i, id) {
   deckId = id || deckId;
+  if (i >= deck.length) return finishPresentation();
   at = Math.max(0, Math.min(deck.length - 1, i));
   S.slides[deckId + at] = 1;
   save();
   $("#show").innerHTML =
-    `${deck[at][2] ? `<div class="fit"><div class="deck">${deck[at][1]}</div></div>` : `<div class="slide"><h2>${deck[at][0]}</h2>${deck[at][1]}</div>`}<progress value="${at + 1}" max="${deck.length}"></progress><div class="bar"><button onclick="slide(at-1)">◀</button>${at + 1}/${deck.length}<button onclick="slide(at+1)">▶</button><button onclick="thumbs()">▦ Slides</button><button onclick="S.notes=!S.notes;slide(at)">Notes</button><span id="time"></span><button onclick="quit()">✕ Exit</button></div>${S.notes && !deck[at][2] ? `<p>🎤 ${at > 0 && at < 12 ? "ពន្យល់ “" + deck[at][0] + "” ដោយឧទាហរណ៍ n = 5 រួចសួរសិស្ស។" : "ស្វាគមន៍ ឬអរគុណសិស្ស។"}</p>` : ""}`;
+    `${deck[at][2] ? `<div class="fit"><div class="deck">${deck[at][1]}</div></div>` : `<div class="slide"><h2>${deck[at][0]}</h2>${deck[at][1]}</div>`}<progress value="${at + 1}" max="${deck.length}"></progress><div class="bar"><button onclick="slide(at-1)" ${at === 0 ? "disabled" : ""}>◀</button>${at + 1}/${deck.length}${at + 1 < deck.length ? `<button onclick="slide(at+1)">▶</button>` : `<button class="p" onclick="finishPresentation()">Finish and continue →</button>`}<button onclick="thumbs()">▦ Slides</button><button onclick="S.notes=!S.notes;slide(at)">Notes</button><span id="time"></span><button onclick="quit()">✕ Exit</button></div>${S.notes && !deck[at][2] ? `<p>🎤 ${at > 0 && at < 12 ? "ពន្យល់ “" + deck[at][0] + "” ដោយឧទាហរណ៍ n = 5 រួចសួរសិស្ស។" : "ស្វាគមន៍ ឬអរគុណសិស្ស។"}</p>` : ""}`;
   fit();
   picture("assets/images/logo.png", ".deck .logo");
   picture("assets/images/school.jpg", "#cover>div:first-child");
+}
+function finishPresentation() {
+  const id = P[deckId] ? deckId : S.last;
+  quit();
+  main.innerHTML =
+    card(
+      "Presentation complete!",
+      `<p>You finished <b>${P[id].title}</b>. Keep going with a short learning path:</p>`,
+    ) +
+    '<div class="grid">' +
+    card(
+      "1. Review the lesson",
+      '<p>Revisit the algorithm, flowchart, pseudocode, and worked example.</p><button class="p" onclick="location.hash=\'lessons\'">Open lesson</button>',
+    ) +
+    card(
+      "2. Practice what you learned",
+      '<p>Answer the factorial and Pascal’s Triangle questions and check your work.</p><button class="p" onclick="location.hash=\'practice\'">Start exercises</button>',
+    ) +
+    card(
+      "3. Try it in code",
+      '<p>Change the input and run the program in the C++ playground.</p><button class="p" onclick="location.hash=\'play\'">Open code playground</button>',
+    ) +
+    "</div>" +
+    '<button onclick="location.hash=\'present\'">Back to presentations</button>';
 }
 function thumbs() {
   $("#show").innerHTML =
@@ -312,6 +339,7 @@ function quit() {
 }
 addEventListener("keydown", (e) => {
   if ($("#show").hidden) return;
+  if ($("#show").dataset.pptxViewer) return;
   if (["ArrowRight", " ", "PageDown"].includes(e.key)) {
     e.preventDefault();
     slide(at + 1);
